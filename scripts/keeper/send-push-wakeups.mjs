@@ -118,6 +118,8 @@ async function pass() {
         },
         signal: AbortSignal.timeout(10_000),
       });
+      // Only the status matters; release the unread body's socket and buffers.
+      await response.body?.cancel().catch(() => {});
       if (response.ok || response.status === 201) {
         sent += 1;
         await sql`

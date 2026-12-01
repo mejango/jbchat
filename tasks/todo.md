@@ -392,3 +392,18 @@ human sign-off gate.
 - [x] Fixed: policyWitnessSync ORDER BY text alias (10 before 9 → equivocation); re-join resets membership window
 - [x] pgtest: drain forwards, replay-safe inbound append, stranger ignored, no echo; storage lab green
 - [x] check green; commit 301efaa; app+keeper SUCCESS; prod at 26 migrations; drain route 200; pushed
+
+## Keeper: drain fetch response bodies (2026-11-30)
+- [x] Plan + refinement gate
+- [x] run-keeper.mjs: cancel the unread body at the sync trigger, rotation non-OK and relay-drain non-200 (incl. 503) paths
+- [x] recheck-grants.mjs (non-OK throw) and send-push-wakeups.mjs (body never read): same cancel; submit-witness-extensions.mjs already always reads json
+- [x] lint + vitest; PR only (keeper is deployed manually with the Railway CLI, owner redeploys)
+- [x] App NODE_OPTIONS guard: skipped in-repo, `npm start` is shared by the app and the witness service and railway.json is shared with the keeper; owner sets the Railway variable on the app service
+
+## Plan refinement
+- **Objective:** Stop the keeper parent (669 MB RSS after 19 days) from retaining unread undici response bodies by cancelling or consuming every fetch body in scripts/keeper, with no change to requests, intervals, error handling or logging.
+- **System fit:** The keeper scripts own these loops and the app's internal routes are the only consumers of the requests; requests, routes, storage and authority are unaffected, and deployment stays a manual owner redeploy of the keeper service.
+- **Reuse and simplicity:** Use the platform `response.body?.cancel()` inline at each unread path, with no helper, wrapper or new dependency.
+- **Evidence and unknowns:** The unread-body sites are verified by reading the four scripts; the link from unread bodies to the RSS growth is inferred from code and not measured, so the fix is confirmed only by flat keeper memory after redeploy.
+- **Verification:** `npm run lint` and `npm test` pass and `node --check` parses each edited script; a regression test is skipped because the scripts are top-level loops that would need restructuring to import.
+- **Resource budget:** One pass over four small files and one lint and test run; replan only if a fetch site turns out to need its body on a path that would be cancelled.
