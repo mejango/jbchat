@@ -37,7 +37,10 @@ async function blockHashAt(url, heightHex) {
     }),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`HTTP ${response.status}`);
+  }
   const parsed = await response.json();
   if (parsed.id !== id || parsed.error || !parsed.result?.hash) {
     throw new Error("Malformed block response.");

@@ -46,13 +46,15 @@ if (process.env.JBM_INTERNAL_SYNC_URL && process.env.JBM_INTERNAL_SYNC_TOKEN) {
   const loop = async () => {
     for (;;) {
       try {
-        await fetch(process.env.JBM_INTERNAL_SYNC_URL, {
+        const response = await fetch(process.env.JBM_INTERNAL_SYNC_URL, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${process.env.JBM_INTERNAL_SYNC_TOKEN}`,
           },
           signal: AbortSignal.timeout(30_000),
         });
+        // An unread body pins its socket and buffers until GC; release it.
+        await response.body?.cancel();
       } catch (error) {
         console.error("Policy witness sync trigger failed:", String(error));
       }
@@ -76,6 +78,7 @@ if (process.env.JBM_INTERNAL_SYNC_URL && process.env.JBM_INTERNAL_SYNC_TOKEN) {
           signal: AbortSignal.timeout(60_000),
         });
         if (!response.ok) {
+          await response.body?.cancel();
           throw new Error(`HTTP ${response.status}`);
         }
         const report = await response.json();
@@ -108,6 +111,7 @@ if (process.env.JBM_INTERNAL_SYNC_URL && process.env.JBM_INTERNAL_SYNC_TOKEN) {
           },
           signal: AbortSignal.timeout(60_000),
         });
+        if (response.status !== 200) await response.body?.cancel();
         if (response.status !== 200 && response.status !== 503) {
           throw new Error(`HTTP ${response.status}`);
         }
